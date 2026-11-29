@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Főzzünk!</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Főzzünk!">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1D4E89">
+<link rel="apple-touch-icon" href="fozzunk-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet">
 <style>
@@ -168,6 +174,12 @@ a{color:var(--rim)}
 .scanhint{position:absolute;left:0;right:0;top:calc(38% - 40px);text-align:center;color:#fff;font-weight:700;text-shadow:0 1px 4px #000}
 .scanman{position:absolute;left:16px;right:16px;bottom:110px;display:flex;gap:8px}
 .scanman input{background:rgba(255,255,255,.92);color:#18222d}
+.gramrow{gap:8px;margin-top:10px;align-items:center}
+.gin{width:110px;flex:none;font-weight:700;text-align:right}
+.top{padding-top:calc(14px + env(safe-area-inset-top,0px))}
+.rtop{padding-top:calc(12px + env(safe-area-inset-top,0px))}
+.cook .bar{padding-top:calc(14px + env(safe-area-inset-top,0px))}
+.setup .hero2{padding-top:calc(40px + env(safe-area-inset-top,0px))}
 .setup{padding:0 18px 40px;max-width:640px;margin:0 auto}
 .setup .hero2{background:var(--rim);color:var(--onrim);margin:0 -18px 22px;padding:40px 22px 30px;border-radius:0 0 32px 32px;
  background-image:radial-gradient(rgba(255,255,255,.13) 1px,transparent 1.6px),radial-gradient(rgba(0,0,0,.08) 1px,transparent 1.6px);background-size:11px 11px,17px 17px;background-position:0 0,5px 7px}
@@ -180,7 +192,7 @@ a{color:var(--rim)}
 <div id="modal" style="display:none"></div>
 <script>
 "use strict";
-var APP_VER = "1.10.0";
+var APP_VER = "1.11.0";
 var DEFAULT_UPD = "https://raw.githubusercontent.com/patrikpusoma/Apps/main/fozzunk.html";
 var NATIVE = typeof window.AndroidBridge !== "undefined";
 var LS = "fozzunk-v1";
@@ -391,6 +403,30 @@ async function videoMeta(url){
  }catch(e){}
  return out;
 }
+function framesFromFileWeb(){return new Promise(function(res){
+ var inp=document.createElement("input");inp.type="file";inp.accept="video/*";
+ inp.onchange=async function(){var f=inp.files&&inp.files[0];if(!f){res(null);return;}
+  var url=URL.createObjectURL(f);
+  try{
+   var v=document.createElement("video");v.muted=true;v.playsInline=true;v.setAttribute("playsinline","");v.preload="auto";v.src=url;
+   await new Promise(function(ok,bad){v.onloadedmetadata=ok;v.onerror=bad;setTimeout(bad,20000);});
+   try{await v.play();v.pause();}catch(e){}
+   var dur=v.duration;if(!isFinite(dur)||dur<=0)throw 0;
+   var n=Math.min(48,Math.max(12,Math.round(dur))),out=[],last=null,c=document.createElement("canvas"),g=c.getContext("2d"),s2=document.createElement("canvas");s2.width=24;s2.height=24;var g2=s2.getContext("2d");
+   for(var i=0;i<n;i++){
+    await new Promise(function(ok){var fin=false;v.onseeked=function(){if(!fin){fin=true;ok();}};v.currentTime=(i+0.5)*dur/n;setTimeout(function(){if(!fin){fin=true;ok();}},3000);});
+    var sc=Math.min(1,960/Math.max(v.videoWidth,v.videoHeight));c.width=Math.round(v.videoWidth*sc);c.height=Math.round(v.videoHeight*sc);g.drawImage(v,0,0,c.width,c.height);
+    g2.drawImage(c,0,0,24,24);var px=g2.getImageData(0,0,24,24).data,fp=[];for(var k=0;k<px.length;k+=4)fp.push((px[k]*3+px[k+1]*6+px[k+2])/10);
+    if(last){var ch=0;for(k=0;k<fp.length;k++)if(Math.abs(fp[k]-last[k])>26)ch++;if(ch<5)continue;}
+    last=fp;out.push(c.toDataURL("image/jpeg",0.76));
+   }
+   if(out.length>20){var o2=[];for(i=0;i<20;i++)o2.push(out[Math.floor(i*out.length/20)]);out=o2;}
+   res(out.length?out:null);
+  }catch(e){res(null);}
+  finally{setTimeout(function(){URL.revokeObjectURL(url);},1000);}
+ };
+ inp.click();
+});}
 function nativeCall(fn){return new Promise(function(res){var id=uid();pending[id]=res;fn(id);});}
 async function framesVia(fn){if(!NATIVE)return null;var r=await nativeCall(fn);if(r.status!==200||!r.body)return null;try{var a=JSON.parse(r.body);return a.length?a:null;}catch(e){return null;}}
 async function importVideo(top){
@@ -458,9 +494,9 @@ function vImport(top){
  var h='<div class="rtop"><button class="iconbtn" data-act="back" aria-label="Vissza">←</button></div><main style="padding-top:0"><h1>Recept videóból</h1><p class="hint">TikTok, YouTube, Facebook vagy Instagram link. Gyorsabb, ha a videónál a <b>Megosztás</b> gombbal egyenesen a Főzzünk!-nek küldöd.</p>'+
   '<div class="field"><label for="iu">Videó linkje</label><input id="iu" inputmode="url" placeholder="https://…" value="'+esc(top.url)+'"></div>'+
   '<div class="field"><label for="it">Recept szövege (nem kötelező)</label><textarea id="it" rows="3" placeholder="Ha a leírásban vagy kommentben van a recept, bemásolhatod ide.">'+esc(top.text)+'</textarea></div>'+
-  '<div class="field"><label>Ha a recept a videóba van írva</label><p class="hint" style="margin-top:0"><b>TikTok:</b> a link általában elég, az app maga kiolvassa a videót.<br><b>YouTube, Facebook, Instagram:</b> indítsd el a telefon képernyőfelvételét, játszd le a videót, és válaszd ki itt a felvételt (vagy oszd meg a Főzzünk!-kel). Képernyőképek is jók.</p>'+
+  '<div class="field"><label>Ha a recept a videóba van írva</label><p class="hint" style="margin-top:0">'+(NATIVE?'<b>TikTok:</b> a link általában elég, az app maga kiolvassa a videót.<br><b>YouTube, Facebook, Instagram:</b> indítsd el a telefon képernyőfelvételét, játszd le a videót, és válaszd ki itt a felvételt (vagy oszd meg a Főzzünk!-kel). Képernyőképek is jók.':'Indítsd el a telefon képernyőfelvételét (Vezérlőközpont), játszd le a videót, és válaszd ki itt a felvételt a Fotók közül. Képernyőképek is jók.')+'</p>'+
   (top.frames&&top.frames.length?'<p class="small" style="margin:0 0 6px">🎞 '+top.frames.length+' képkocka a videóból <button class="btn ghost sm" data-act="impFramesRm">Törlés</button></p><div class="thumbs" style="margin-bottom:10px">'+top.frames.map(function(u){return '<div class="thumb" style="width:60px;height:92px"><img alt="" src="'+u+'"></div>';}).join("")+"</div>":"")+
-  (NATIVE?'<button class="btn ghost wide" style="margin-bottom:10px" data-act="impVideo">🎥 Videó vagy képernyőfelvétel</button>':"")+
+  '<button class="btn ghost wide" style="margin-bottom:10px" data-act="impVideo">🎥 Videó vagy képernyőfelvétel</button>'+
   (top.shots.length?'<div class="thumbs" style="margin-bottom:10px">'+top.shots.map(function(u,i){return '<div class="thumb"><img alt="" src="'+u+'"><button data-act="impRm" data-i="'+i+'" aria-label="Törlés">✕</button></div>';}).join("")+"</div>":"")+
   '<button class="btn ghost wide" data-act="impShots">🖼 Képernyőképek hozzáadása</button></div>';
  if(top.err) h+='<div class="panel" style="border-color:var(--pap);margin-bottom:14px">'+esc(top.err)+"</div>";
@@ -481,11 +517,17 @@ async function autoSort(){
 }
 async function idbAll(){try{var d=await db();return await new Promise(function(res){var out={};var rq=d.transaction("photos").objectStore("photos").openCursor();rq.onsuccess=function(){var c=rq.result;if(c){out[c.key]=c.value;c.continue();}else res(out);};rq.onerror=function(){res(out);};});}catch(e){return {};}}
 async function exportData(withKeys){
- if(!NATIVE||typeof AndroidBridge.saveBegin!=="function"){toast("Ehhez telepítsd az új Főzzünk! APK-t (1.9.0).",6000);return;}
+ if(NATIVE&&typeof AndroidBridge.saveBegin!=="function"){toast("Ehhez telepítsd az új Főzzünk! APK-t (1.9.0).",6000);return;}
  busy.exp=true;render();
  try{
   var st=JSON.parse(JSON.stringify(S));if(!withKeys){st.openaiKey="";st.pixKey="";}
   var json=JSON.stringify({app:"fozzunk",format:1,ver:APP_VER,at:new Date().toISOString(),state:st,photos:await idbAll()});
+  if(!NATIVE){
+   var fname="fozzunk-mentes-"+dstr()+".json",blob=new Blob([json],{type:"application/json"}),done=false;
+   try{var file=new File([blob],fname,{type:"application/json"});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:"Főzzünk! mentés"});done=true;}}catch(e){if(e&&e.name==="AbortError"){busy.exp=false;render();toast("A mentést megszakítottad.");return;}}
+   if(!done){var a2=document.createElement("a");a2.href=URL.createObjectURL(blob);a2.download=fname;document.body.appendChild(a2);a2.click();setTimeout(function(){URL.revokeObjectURL(a2.href);a2.remove();},5000);}
+   busy.exp=false;render();toast("Mentés kész ("+(json.length/1048576).toFixed(1).replace(".",",")+" MB). Tedd el a Fájlok appba vagy a Drive-ra.",6000);return;
+  }
   if(!AndroidBridge.saveBegin())throw 0;
   var i=0,N=400000;
   while(i<json.length){var e=Math.min(json.length,i+N);var cc=json.charCodeAt(e-1);if(e<json.length&&cc>=0xD800&&cc<=0xDBFF)e--;if(!AndroidBridge.saveChunk(json.slice(i,e)))throw 0;i=e;}
@@ -642,7 +684,7 @@ async function checkUpdate(manual){
   if(info.pending===v){updState.msg="A(z) "+v+" verzió már le van töltve, a következő indításkor betöltődik.";if(manual)askApply(v);return;}
   if(!AndroidBridge.saveUpdate(r.body,v)){updState.msg="Nem sikerült menteni a frissítést.";return;}
   updState.msg="Letöltve: "+v+". A következő indításkor betöltődik.";
-  if(manual)askApply(v);else toast("Új verzió letöltve ("+v+"). A következő indításkor betöltődik.",5000);
+  if(manual)askApply(v);else toast("Új verzió letöltve ("+v+"). Legközelebb, amikor visszaváltasz az appra, magától betöltődik.",5000);
  }catch(e){updState.msg="Hiba a frissítés keresésekor.";}
  finally{updState.checking=false;var t=stack[stack.length-1];if(t&&t.t==="settings")render();}
 }
@@ -670,8 +712,8 @@ function r0(x){return Math.round(+x||0);}
 function hu1(x){return String(Math.round((+x||0)*10)/10).replace(".",",");}
 function itemVals(i){var m=+i.mult||1,b=i.b||{};return {kcal:(+b.kcal||0)*m,p:(+b.p||0)*m,c:(+b.c||0)*m,f:(+b.f||0)*m};}
 function dayTot(k){var t={kcal:0,p:0,c:0,f:0},d=S.diary[k];if(d)d.items.forEach(function(i){var v=itemVals(i);t.kcal+=v.kcal;t.p+=v.p;t.c+=v.c;t.f+=v.f;});return t;}
-function mkItem(o,meal){return {id:uid(),name:String(o.name||"Étel").trim(),amount:String(o.amount||"").trim(),meal:meal||curMeal(),mult:+o.mult||1,b:{kcal:+o.kcal||0,p:+o.p||0,c:+o.c||0,f:+o.f||0},src:o.src||"",at:Date.now()};}
-function amountTxt(i){var m=+i.mult||1;var mt=m===1?"":(MULTS.filter(function(x){return x[0]===m;})[0]||[0,hu1(m)+"×"])[1].replace("×","")+" × ";return (mt+(i.amount||"1 adag")).trim();}
+function mkItem(o,meal){return {id:uid(),name:String(o.name||"Étel").trim(),amount:String(o.amount||"").trim(),meal:meal||curMeal(),mult:+o.mult||1,b:{kcal:+o.kcal||0,p:+o.p||0,c:+o.c||0,f:+o.f||0,g:+o.g||0},src:o.src||"",at:Date.now()};}
+function amountTxt(i){var m=+i.mult||1;if(i.b&&+i.b.g>0){var gm=r0(i.b.g*m);return gm+" g"+(m===1&&i.amount&&!/\d\s*(g|gramm|ml)\b/i.test(i.amount)?" ("+i.amount+")":"");}var mt=m===1?"":(MULTS.filter(function(x){return x[0]===m;})[0]||[0,hu1(m)+"×"])[1].replace("×","")+" × ";return (mt+(i.amount||"1 adag")).trim();}
 function recentItems(){var m={},now=Date.now();Object.keys(S.diary).forEach(function(k){if(now-new Date(k+"T12:00:00").getTime()>45*864e5)return;S.diary[k].items.forEach(function(i){var key=norm(i.name)+"|"+norm(i.amount);if(!m[key])m[key]={i:i,n:0};m[key].n++;});});return Object.keys(m).map(function(k){return m[k];}).sort(function(a,b){return b.n-a.n;}).slice(0,10).map(function(x){return x.i;});}
 function calcGoals(g){
  var w=+g.weight||70,h=+g.height||170,a=+g.age||35;
@@ -776,9 +818,9 @@ function vDConf(top){
  if(top.img)h+='<img class="dimg" alt="" src="'+top.img+'">';
  if(top.note)h+='<p class="hint">'+esc(top.note)+"</p>";
  if(!top.items.length) return h+'<div class="empty"><b>🤔</b>Nem találtam ételt. Próbáld újra, vagy írd be, mit ettél.</div><button class="btn wide" data-act="dAdd" data-how="text">✍️ Beírom</button></main>';
- h+=top.items.map(function(i,ix){var v=itemVals(i);return '<div class="panel" style="margin-bottom:10px"><div class="row" style="justify-content:space-between;align-items:flex-start"><div class="grow"><b>'+esc(i.name)+'</b><div class="small">'+esc(amountTxt(i))+" · F "+r0(v.p)+" g · Sz "+r0(v.c)+" g · Zs "+r0(v.f)+' g</div></div><b style="white-space:nowrap">'+r0(v.kcal)+' kcal</b><button class="x" data-act="cRm" data-i="'+ix+'" aria-label="Eltávolítás">✕</button></div><div style="margin-top:8px">'+multChips("cMult",i.mult,' data-i="'+ix+'"')+"</div></div>";}).join("");
+ h+=top.items.map(function(i,ix){var v=itemVals(i);return '<div class="panel" style="margin-bottom:10px"><div class="row" style="justify-content:space-between;align-items:flex-start"><div class="grow"><b>'+esc(i.name)+'</b><div class="small">'+esc(amountTxt(i))+" · F "+r0(v.p)+" g · Sz "+r0(v.c)+" g · Zs "+r0(v.f)+' g</div></div><b style="white-space:nowrap">'+r0(v.kcal)+' kcal</b><button class="x" data-act="cRm" data-i="'+ix+'" aria-label="Eltávolítás">✕</button></div>'+(i.b.g>0?'<div class="row gramrow"><input id="cg-'+ix+'" class="gin" type="text" inputmode="decimal" value="'+r0(i.b.g*i.mult)+'" aria-label="Mennyiség grammban"><span>g</span><span class="small" id="ck-'+ix+'">= '+r0(v.kcal)+' kcal</span></div>':"")+'<div style="margin-top:8px">'+multChips("cMult",i.mult,' data-i="'+ix+'"')+"</div></div>";}).join("");
  h+='<div class="chips" style="margin:14px 0">'+MEALS.map(function(m){return '<button class="chip'+(top.meal===m[0]?" on":"")+'" data-act="cMeal" data-m="'+m[0]+'">'+m[1]+" "+m[2]+"</button>";}).join("")+"</div>";
- return h+'<button class="btn wide" data-act="cSave">Hozzáadás a naplóhoz · '+r0(tot)+" kcal</button></main>";
+ return h+'<button class="btn wide" data-act="cSave" id="cTot">Hozzáadás a naplóhoz · '+r0(tot)+" kcal</button></main>";
 }
 function vDText(top){
  return '<div class="rtop"><button class="iconbtn" data-act="back" aria-label="Vissza">←</button></div><main style="padding-top:0"><h1>Mit ettél?</h1><p class="hint">Írd le a saját szavaiddal, mennyiséggel együtt, ha tudod. Például: „2 szelet kenyér vajjal és sonkával, 1 bögre kakaó” vagy „egy Túró Rudi”.</p><textarea id="dtx" rows="4">'+esc(top.text||"")+'</textarea><button class="btn wide" style="margin-top:12px" data-act="tGo">Kiszámolás</button></main>';
@@ -791,7 +833,7 @@ function vDRec(top){
 function vDEdit(top){
  var d=S.diary[top.k],i=d&&d.items.filter(function(x){return x.id===top.id;})[0];if(!i){stack.pop();return vShell();}
  var v=itemVals(i);
- return '<div class="rtop"><button class="iconbtn" data-act="back" aria-label="Vissza">←</button></div><main style="padding-top:0"><h1>'+esc(i.name)+'</h1><p class="hint">'+esc(amountTxt(i))+'</p><div class="panel" style="margin-bottom:14px"><div class="big">'+r0(v.kcal)+' kcal</div><div class="small">fehérje '+r0(v.p)+" g · szénhidrát "+r0(v.c)+" g · zsír "+r0(v.f)+' g</div></div><h3 style="margin-bottom:8px">Adag</h3>'+multChips("eMult",i.mult)+
+ return '<div class="rtop"><button class="iconbtn" data-act="back" aria-label="Vissza">←</button></div><main style="padding-top:0"><h1>'+esc(i.name)+'</h1><p class="hint">'+esc(amountTxt(i))+'</p><div class="panel" style="margin-bottom:14px"><div class="big" id="ek">'+r0(v.kcal)+' kcal</div><div class="small" id="em">fehérje '+r0(v.p)+" g · szénhidrát "+r0(v.c)+" g · zsír "+r0(v.f)+' g</div></div><h3 style="margin-bottom:8px">Adag</h3>'+(i.b.g>0?'<div class="row gramrow" style="margin-bottom:10px"><input id="eg" class="gin" type="text" inputmode="decimal" value="'+r0(i.b.g*i.mult)+'" aria-label="Mennyiség grammban"><span>g</span></div>':"")+multChips("eMult",i.mult)+
   '<h3 style="margin:16px 0 8px">Étkezés</h3><div class="chips">'+MEALS.map(function(m){return '<button class="chip'+(i.meal===m[0]?" on":"")+'" data-act="eMeal" data-m="'+m[0]+'">'+m[1]+" "+m[2]+"</button>";}).join("")+'</div><button class="btn ghost wide" style="margin-top:20px;color:var(--pap)" data-act="eDel">🗑 Törlés a naplóból</button><button class="btn wide" style="margin-top:10px" data-act="back">Kész</button></main>';
 }
 function vDProd(top){
@@ -809,7 +851,7 @@ function vDProd(top){
 function updProdCalc(){var t=stack[stack.length-1];if(!t||t.t!=="dprod"||!t.prod)return;var g=parseFloat(String(document.getElementById("pg").value).replace(",","."))||0;t.grams=g;var p=t.prod,f=g/100;var a=document.getElementById("pK"),b=document.getElementById("pM");if(a)a.textContent=r0(p.kcal100*f)+" kcal";if(b)b.textContent="fehérje "+r0(p.p100*f)+" g · szénhidrát "+r0(p.c100*f)+" g · zsír "+r0(p.f100*f)+" g";}
 function vScan(){return '<div class="cam"><video id="scv" playsinline muted autoplay></video><div class="scanbox"></div><div class="scanhint">Tartsd a vonalkódot a keretbe</div><div class="scanman"><input id="scIn" type="number" inputmode="numeric" placeholder="vagy írd be a számot"><button class="btn" data-act="scGo">Keresés</button></div><div class="cbar"><button class="iconbtn" data-act="scClose" aria-label="Bezárás">✕</button></div></div>';}
 
-var NUTRI_FMT=' Formátum: {"items":[{"name":"magyar név","amount":"mennyiség, pl. 150 g vagy 1 szelet","kcal":szám,"p":fehérje g,"c":szénhidrát g,"f":zsír g}],"note":"egy rövid mondat, ha valami bizonytalan, különben üres"}. A számok az adott mennyiségre vonatkozzanak, reális becslések.';
+var NUTRI_FMT=' Formátum: {"items":[{"name":"magyar név","amount":"mennyiség, pl. 150 g vagy 1 szelet","g":a becsült tömeg grammban (italnál ml),"kcal":szám,"p":fehérje g,"c":szénhidrát g,"f":zsír g}],"note":"egy rövid mondat, ha valami bizonytalan, különben üres"}. A számok az adott mennyiségre vonatkozzanak, reális becslések.';
 async function aiFood(top,prompt,imgs){
  try{var j=await ask(prompt+NUTRI_FMT,imgs);top.items=(j.items||[]).filter(function(x){return x&&x.name;}).map(function(x){var it=mkItem(x,top.meal);it.src=top.src;return it;});top.note=j.note||"";}
  catch(e){aiErr(e);top.items=[];}
@@ -823,7 +865,7 @@ function startPhoto(meal,gallery){
 function itemsFromText(meal,text){var top={t:"dconf",meal:meal,items:[],src:"text",loading:"Kiszámolom…"};stack.push(top);render();scrollTop();
  aiFood(top,'Ezt ette a felhasználó: "'+text.replace(/"/g,"'")+'". Bontsd tételekre. Ha nincs megadva mennyiség, a szokásos magyar adaggal számolj. Ismerd fel a magyar termékeket és márkákat is (pl. Túró Rudi, Pick szalámi, Sió üdítő).');}
 async function offLookup(code){
- var r=await http("GET","https://world.openfoodfacts.org/api/v2/product/"+encodeURIComponent(code)+".json?fields=product_name,product_name_hu,generic_name,brands,nutriments,serving_quantity,image_front_small_url,quantity",{"User-Agent":"Fozzunk/1.9 (Android; szemelyes app)"},"");
+ var r=await http("GET","https://world.openfoodfacts.org/api/v2/product/"+encodeURIComponent(code)+".json?fields=product_name,product_name_hu,generic_name,brands,nutriments,serving_quantity,image_front_small_url,quantity",NATIVE?{"User-Agent":"Fozzunk/1.9 (Android; szemelyes app)"}:{},"");
  if(r.status===404)return {missing:true};if(r.status!==200)return {missing:true,err:true};
  try{var d=JSON.parse(r.body);if(d.status!==1||!d.product)return {missing:true};var p=d.product,n=p.nutriments||{};
   var kcal=n["energy-kcal_100g"];if(kcal==null&&n.energy_100g!=null)kcal=n.energy_100g/4.184;if(kcal==null)return {missing:true};
@@ -1024,7 +1066,7 @@ function vSetup(){
  return '<div class="setup"><div class="hero2"><h1>Főzzünk!</h1><p style="margin:8px 0 0;font-size:17px">Megtanulja, mit szerettek, és ehhez ajánl ételt, receptet, heti menüt. A hűtő fotójából is ötletel.</p></div>'+settingsFields()+
  '<div class="field"><label for="f-seed">Mit szoktatok enni?</label><textarea id="f-seed" rows="4" placeholder="pl. paprikás csirke, rakott krumpli, bolognai, lecsó, húsleves"></textarea><div class="hint">Vesszővel vagy soronként. Ebből indul az ajánló, később a naplóból tanul.</div></div>'+
  '<button class="btn wide" data-act="finishSetup">Kezdjük</button>'+
- '<div class="panel" style="margin-top:22px"><h3>Új telefonra költözöl?</h3><p class="hint">Ha a régi telefonon készítettél mentést, töltsd vissza, és minden megmarad: receptek, napló, mappák, listák, fotók.</p><button class="btn ghost wide" data-act="impData">📥 Visszaállítás mentésből</button></div></div>';
+ ''+(!NATIVE&&!navigator.standalone?'<div class="panel" style="margin-top:22px"><h3>📱 iPhone-on?</h3><p class="hint" style="margin-bottom:0">Előbb add a főképernyőhöz: Safari → Megosztás → „Főképernyőhöz adás”, és onnan indítsd. Így appként fut, és az adataid biztonságban maradnak.</p></div>':"")+'<div class="panel" style="margin-top:22px"><h3>Új telefonra költözöl?</h3><p class="hint">Ha a régi telefonon készítettél mentést, töltsd vissza, és minden megmarad: receptek, napló, mappák, listák, fotók.</p><button class="btn ghost wide" data-act="impData">📥 Visszaállítás mentésből</button></div></div>';
 }
 function settingsFields(){
  return '<div class="field"><label for="f-house">Hányan esztek általában?</label><input id="f-house" type="number" min="1" max="12" value="'+esc(S.household)+'"></div>'+
@@ -1044,7 +1086,7 @@ function readSettings(){
 function vSettings(){
  return '<div class="rtop"><button class="iconbtn" data-act="back" aria-label="Vissza">←</button></div><main style="padding-top:0"><h1 style="margin-bottom:16px">Beállítások</h1>'+settingsFields()+
  '<button class="btn wide" data-act="saveSettings">Mentés</button>'+vUpdSection()+
- '<div class="sec" style="margin-top:30px"><h2>Adatok</h2><p class="hint">'+S.log.length+" napló bejegyzés, "+Object.keys(S.recipes).length+' recept. Minden adat csak ezen a telefonon van.</p>'+
+ (!NATIVE?'<div class="panel" style="margin-top:24px"><h3>📱 iPhone-tipp</h3><p class="hint" style="margin-bottom:0">'+(navigator.standalone?"Appként fut, szuper. Az adatok ezen a telefonon vannak, ezért időnként ments fájlba.":"Safariban nyomd meg a Megosztás gombot, majd a „Főképernyőhöz adás” pontot. Így appként indul, teljes képernyőn, és a Safari nem törli az adataidat. Időnként ments fájlba is.")+"</p></div>":"")+'<div class="sec" style="margin-top:30px"><h2>Adatok</h2><p class="hint">'+S.log.length+" napló bejegyzés, "+Object.keys(S.recipes).length+' recept. Minden adat csak ezen a telefonon van.</p>'+
  '<div class="panel" style="margin-bottom:14px"><h3>Költözés új telefonra</h3><p class="hint">1. Itt mentsd el az adatokat egy fájlba (például a Google Drive-ra vagy a Letöltések mappába).<br>2. Az új telefonon telepítsd a Főzzünk!-et, és indításkor válaszd a „Visszaállítás mentésből” lehetőséget, vagy itt a Beállításokban.</p>'+
  '<label class="check" style="margin-bottom:12px"><input type="checkbox" id="f-expkeys" checked> Az API-kulcsok is kerüljenek bele</label>'+
  (busy.exp?loadingHTML("Mentés készítése…"):'<button class="btn wide" data-act="expData">📦 Mentés fájlba</button>')+
@@ -1123,7 +1165,7 @@ function vShop(){
  if(!S.shop.length) return h+'<div class="empty"><b>🛒</b>Üres a lista. Egy recept hiányzó hozzávalói vagy a heti menü egy gombbal ide kerülnek.</div>';
  h+='<div class="panel"><ul class="list">'+S.shop.slice().sort(function(a,b){return (a.done?1:0)-(b.done?1:0);}).map(function(s){return '<li class="'+(s.done?"done":"")+'"><button class="chk'+(s.done?" on":"")+'" data-act="tick" data-id="'+s.id+'" aria-label="Kipipálás">'+(s.done?"✓":"")+'</button><div class="grow" data-act="tick" data-id="'+s.id+'"><span class="nm">'+esc(s.name)+"</span>"+(s.qty?' <span class="small">'+esc(String(s.qty).replace(/(\d)\.(\d)/g,"$1,$2"))+"</span>":"")+'</div><button class="x" data-act="rmShop" data-id="'+s.id+'" aria-label="Törlés">✕</button></li>';}).join("")+"</ul></div>";
  var dn=S.shop.filter(function(s){return s.done;}).length;
- h+='<div style="display:grid;gap:10px;margin-top:14px">'+(dn?'<button class="btn" data-act="toPantry">Megvettem: '+dn+' tétel a hűtőbe</button><button class="btn ghost" data-act="clearDone">Kipipáltak törlése</button>':"")+(NATIVE?'<button class="btn ghost" data-act="shareShop">Lista megosztása</button>':"")+"</div>";
+ h+='<div style="display:grid;gap:10px;margin-top:14px">'+(dn?'<button class="btn" data-act="toPantry">Megvettem: '+dn+' tétel a hűtőbe</button><button class="btn ghost" data-act="clearDone">Kipipáltak törlése</button>':"")+((NATIVE||navigator.share)?'<button class="btn ghost" data-act="shareShop">Lista megosztása</button>':"")+"</div>";
  return h;
 }
 function vBook(){
@@ -1289,7 +1331,7 @@ document.addEventListener("click",function(ev){
  case "rmShop": S.shop=S.shop.filter(function(s){return s.id!==el.getAttribute("data-id");});save();render();break;
  case "clearDone": S.shop=S.shop.filter(function(s){return !s.done;});save();render();break;
  case "toPantry": var m=0;S.shop.filter(function(s){return s.done;}).forEach(function(s){if(!S.pantry.some(function(p){return norm(p.name)===norm(s.name);})){S.pantry.push({id:uid(),name:s.name,per:false,at:Date.now()});m++;}});S.shop=S.shop.filter(function(s){return !s.done;});save();toast(m+" tétel bekerült a hűtő listájába.");render();break;
- case "shareShop": AndroidBridge.share("Bevásárlólista:\n"+S.shop.filter(function(s){return !s.done;}).map(function(s){return "- "+s.name+(s.qty?" ("+s.qty+")":"");}).join("\n"));break;
+ case "shareShop": (NATIVE?function(t){AndroidBridge.share(t);}:function(t){navigator.share({text:t}).catch(function(){});})("Bevásárlólista:\n"+S.shop.filter(function(s){return !s.done;}).map(function(s){return "- "+s.name+(s.qty?" ("+s.qty+")":"");}).join("\n"));break;
  case "rmLog": S.log=S.log.filter(function(e){return e.id!==el.getAttribute("data-id");});save();render();break;
  case "fav": var r=S.recipes[top.k];if(r){r.fav=!r.fav;save();render();}break;
  case "serv": var rr=S.recipes[top.k];top.serv=Math.max(1,Math.min(20,(top.serv||rr.servings||S.household)+(+el.getAttribute("data-d"))));render();break;
@@ -1338,7 +1380,7 @@ document.addEventListener("click",function(ev){
  case "impOpen": stack.push({t:"import",url:"",text:"",shots:[],frames:[],err:""});render();scrollTop();break;
  case "impShots": var ti2=top;pickFiles(true,function(u){ti2.shots=ti2.shots.concat(u).slice(0,6);render();},1600);break;
  case "impVideo": var tv=top;tv.stage="Kiolvasom a képkockákat a videóból…";busy.imp=true;render();
-  framesVia(function(id){AndroidBridge.pickVideo(id);}).then(function(fr){busy.imp=false;if(fr){tv.frames=fr;toast(fr.length+" képkockát olvastam ki. Nyomd meg a Recept készítése gombot.");}render();});break;
+  (NATIVE?framesVia(function(id){AndroidBridge.pickVideo(id);}):framesFromFileWeb()).then(function(fr){busy.imp=false;if(fr){tv.frames=fr;toast(fr.length+" képkockát olvastam ki. Nyomd meg a Recept készítése gombot.");}render();});break;
  case "impFramesRm": top.frames=[];render();break;
  case "impRm": top.shots.splice(+el.getAttribute("data-i"),1);render();break;
  case "impGo": if(!busy.imp)importVideo(top);break;
@@ -1386,7 +1428,7 @@ document.addEventListener("click",function(ev){
  case "wSave": var wv2=parseFloat(String((document.getElementById("wIn")||{}).value||"").replace(",","."));if(!setWeight(wv2,dKey())){toast("Adj meg egy érvényes súlyt (kg).");break;}save();render();toast("Súly elmentve: "+hu1(wv2)+" kg.");break;
  case "pG": var pgi=document.getElementById("pg");if(pgi){pgi.value=el.getAttribute("data-v");updProdCalc();}break;
  case "pSave": var pp=top.prod,pgv=+top.grams||0;if(!(pgv>0)){toast("Add meg a mennyiséget.");break;}var pf=pgv/100;
-  var pit=mkItem({name:pp.name+(pp.brand?" ("+pp.brand+")":""),amount:hu1(pgv)+" g",kcal:pp.kcal100*pf,p:pp.p100*pf,c:pp.c100*pf,f:pp.f100*pf,src:"barcode"},top.meal);addItems([pit],top.meal);toDiaryDone(1,pit.b.kcal);break;
+  var pit=mkItem({name:pp.name+(pp.brand?" ("+pp.brand+")":""),amount:hu1(pgv)+" g",g:pgv,kcal:pp.kcal100*pf,p:pp.p100*pf,c:pp.c100*pf,f:pp.f100*pf,src:"barcode"},top.meal);addItems([pit],top.meal);toDiaryDone(1,pit.b.kcal);break;
  case "lblCam": case "lblGal": var lt=top;var lgo=function(u){readLabel(lt,u[0]);};if(a==="lblCam")openCamera(lgo);else pickFiles(false,lgo,1600);break;
  case "scGo": var sc=(document.getElementById("scIn").value||"").replace(/\D/g,"");if(sc.length<8){toast("A vonalkód 8–14 számjegyből áll.");break;}var smeal=scan.meal;closeScan();barcodeFound(sc,smeal);break;
  case "scClose": closeScan();break;
@@ -1394,7 +1436,10 @@ document.addEventListener("click",function(ev){
  case "snap": snap();break;
  }
 });
-document.addEventListener("input",function(ev){if(ev.target.id==="pg"){updProdCalc();return;}if(/^g-(age|h|w|k)$/.test(ev.target.id)){var tg=stack[stack.length-1];if(tg&&tg.t==="dgoal"){readGoalInputs(tg.g);var cg=calcGoals(tg.g),kk=document.getElementById("gK"),mm=document.getElementById("gM");if(kk)kk.textContent=cg.kcal+" kcal";if(mm)mm.textContent="fehérje "+cg.p+" g · szénhidrát "+cg.c+" g · zsír "+cg.f+" g · víz "+hu1(cg.water/1000)+" l";}return;}if(ev.target.id==="czoom"){cropSlider(+ev.target.value);return;}if(ev.target.id==="bq"){window._bq=ev.target.value;render();}else if(ev.target.id==="iu"||ev.target.id==="it"){var ti=stack[stack.length-1];if(ti&&ti.t==="import"){if(ev.target.id==="iu")ti.url=ev.target.value;else ti.text=ev.target.value;}}
+document.addEventListener("input",function(ev){
+ var gid=ev.target.id;
+ if(/^cg-\d+$/.test(gid)){var tc=stack[stack.length-1];if(tc&&tc.t==="dconf"){var ci=tc.items[+gid.slice(3)],gv=parseFloat(String(ev.target.value).replace(",","."));if(ci&&ci.b.g>0&&gv>0){ci.mult=gv/ci.b.g;var ce=document.getElementById("ck-"+gid.slice(3));if(ce)ce.textContent="= "+r0(itemVals(ci).kcal)+" kcal";var tt=0;tc.items.forEach(function(x){tt+=itemVals(x).kcal;});var cb=document.getElementById("cTot");if(cb)cb.textContent="Hozzáadás a naplóhoz · "+r0(tt)+" kcal";}}return;}
+ if(gid==="eg"){var te=stack[stack.length-1];if(te&&te.t==="dedit"){var dd=S.diary[te.k],it2=dd&&dd.items.filter(function(x){return x.id===te.id;})[0],gv2=parseFloat(String(ev.target.value).replace(",","."));if(it2&&it2.b.g>0&&gv2>0){it2.mult=gv2/it2.b.g;save();var v2=itemVals(it2),a1=document.getElementById("ek"),a2=document.getElementById("em");if(a1)a1.textContent=r0(v2.kcal)+" kcal";if(a2)a2.textContent="fehérje "+r0(v2.p)+" g · szénhidrát "+r0(v2.c)+" g · zsír "+r0(v2.f)+" g";}}return;}if(ev.target.id==="pg"){updProdCalc();return;}if(/^g-(age|h|w|k)$/.test(ev.target.id)){var tg=stack[stack.length-1];if(tg&&tg.t==="dgoal"){readGoalInputs(tg.g);var cg=calcGoals(tg.g),kk=document.getElementById("gK"),mm=document.getElementById("gM");if(kk)kk.textContent=cg.kcal+" kcal";if(mm)mm.textContent="fehérje "+cg.p+" g · szénhidrát "+cg.c+" g · zsír "+cg.f+" g · víz "+hu1(cg.water/1000)+" l";}return;}if(ev.target.id==="czoom"){cropSlider(+ev.target.value);return;}if(ev.target.id==="bq"){window._bq=ev.target.value;render();}else if(ev.target.id==="iu"||ev.target.id==="it"){var ti=stack[stack.length-1];if(ti&&ti.t==="import"){if(ev.target.id==="iu")ti.url=ev.target.value;else ti.text=ev.target.value;}}
  else if(ev.target.id==="pq"){var t=stack[stack.length-1];if(t&&t.t==="pick"){t.q=ev.target.value;render();}}});
 document.addEventListener("keydown",function(ev){if(ev.key!=="Enter")return;var m={logIn:"logAdd",pIn:"addPantry",sIn:"addShop",pq:"pickFree",wIn:"wSave",scIn:"scGo"}[ev.target.id];if(m){var b=document.querySelector('[data-act="'+m+'"]');if(b)b.click();}});
 
@@ -1409,11 +1454,16 @@ function goBack(){
 window.onAndroidBack=function(){if(dialogClose){dialogClose();return true;}if(!S.setup)return false;return goBack();};
 render();
 setTimeout(function(){window.checkShared();},300);
+if(!NATIVE&&navigator.storage&&navigator.storage.persist){try{navigator.storage.persist();}catch(e){}}
 if(S.setup&&S.lastVer!==APP_VER)setTimeout(function(){toast("✨ Az app frissült: "+APP_VER,6000);},600);
 if(S.lastVer!==APP_VER){S.lastVer=APP_VER;save();}
 if(NATIVE){try{AndroidBridge.bootOk();}catch(e){}
  var ui0=updInfo();if(ui0.rolledBack)setTimeout(function(){toast("A(z) "+ui0.rolledBack+" frissítés nem indult el rendesen, visszaálltam az előző verzióra.",7000);},800);
- if(!S.updAt||Date.now()-S.updAt>3*3600e3)setTimeout(function(){checkUpdate(false);},4000);}
+ if(!S.updAt||Date.now()-S.updAt>3600e3)setTimeout(function(){checkUpdate(false);},4000);
+ var safeReload=function(){var ae=document.activeElement;return !stack.length&&!(ae&&/INPUT|TEXTAREA/.test(ae.tagName))&&!busy.sugg&&!busy.fridge&&!busy.plan&&!busy.imp&&!busy.exp&&!busy.imp2;};
+ var tryApply=function(){var inf=updInfo();if(inf.pending&&verGt(inf.pending,APP_VER)&&(inf.bad||"").indexOf("|"+inf.pending+"|")<0&&safeReload()){save();AndroidBridge.applyNow();return true;}return false;};
+ document.addEventListener("visibilitychange",function(){if(document.visibilityState!=="visible")return;if(tryApply())return;if(!S.updAt||Date.now()-S.updAt>3600e3)checkUpdate(false);});
+ setInterval(function(){if(document.visibilityState==="visible"&&(!S.updAt||Date.now()-S.updAt>3600e3))checkUpdate(false);},20*60e3);}
 </script>
 </body>
 </html>
